@@ -1,0 +1,30 @@
+#!/bin/bash
+# API y Sidekiq en un solo contenedor, para el plan gratuito de Render, que no
+# incluye procesos aparte. En producción van separados (deploy/compose.yaml).
+set -euo pipefail
+
+# Render entrega postgres://, y Rails necesita saber que es PostGIS.
+if [ -n "${DATABASE_URL:-}" ]; then export DATABASE_URL="postgis://${DATABASE_URL#*://}"; fi
+
+# Con 0,1 CPU cada carga de Rails toma cerca de un minuto. Al despertar, la base
+# ya está lista: se comprueba sin Rails, y solo se prepara si falta algo.
+ultima=$(find db/migrate -name '*.rb' -exec basename {} \; | cut -d_ -f1 | sort | tail -1)
+lista="select exists(select 1 from schema_migrations where version = '$ultima') and exists(select 1 from users)"
+if [ "$(psql "${DATABASE_URL/#postgis:/postgres:}" -Atc "$lista" 2>/dev/null)" != t ]; then
+  bin/rails db:prepare
+  if [ -n "${PRUEBA_CODIGO:-}" ]; then bin/rails pilot:demo || echo "No se cargaron los datos de ejemplo"; fi
+fi
+
+bundle exec puma -C config/puma.rb &
+# Primero se atiende a quien espera; las tareas arrancan después.
+(
+  until curl -fs -m 5 "http://localhost:${PORT:-3000}/health/live" > /dev/null; do sleep 2; done
+  exec bundle exec sidekiq -c 2
+) &
+trap 'kill -TERM $(jobs -p) 2>/dev/null' TERM INT
+# Si uno muere, termina el contenedor y Render lo reinicia completo.
+estado=0
+wait -n || estado=$?
+kill -TERM $(jobs -p) 2>/dev/null || true
+wait || true
+exit "$estado"

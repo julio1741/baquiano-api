@@ -54,6 +54,22 @@ namespace :pilot do
     run_pilot_load(admin.call, save: true)
   end
 
+  desc "Load the sample shop for the free test environment, with the PRUEBA_* phones"
+  task demo: :environment do
+    phones = ENV.values_at("PRUEBA_ADMIN", "PRUEBA_COMERCIO", "PRUEBA_REPARTIDOR").map { |phone| phone.to_s.strip }
+    abort "Faltan PRUEBA_ADMIN, PRUEBA_COMERCIO o PRUEBA_REPARTIDOR" if phones.any?(&:blank?)
+
+    ENV.update("TELEFONO" => phones[0], "NOMBRE" => "Admin", "APELLIDO" => "Prueba")
+    Rake::Task["pilot:admin"].invoke
+    Dir.mktmpdir do |directory|
+      Rails.root.glob("docs/piloto/plantillas/*.csv").each do |file|
+        File.write(File.join(directory, file.basename), file.read.gsub("0412-0000001", phones[1]).gsub("0414-0000002", phones[2]))
+      end
+      ENV["DIR"] = directory
+      Rake::Task["pilot:load"].invoke
+    end
+  end
+
   def run_pilot_load(admin, save:)
     directory = ENV["DIR"].presence || abort("Falta DIR, la carpeta con los archivos")
     abort "No existe la carpeta #{directory}" unless Dir.exist?(directory)

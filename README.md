@@ -89,6 +89,7 @@ docker compose exec web bundle exec rake rswag:specs:swaggerize   # regenera doc
 
 La publicación, los respaldos y la lista de salida están en
 [`docs/despliegue.md`](docs/despliegue.md); los archivos, en `deploy/`.
+Para probar gratis antes: [`docs/pruebas-gratis.md`](docs/pruebas-gratis.md).
 
 ## Credenciales (`config/master.key`)
 

@@ -12,6 +12,7 @@
 
 # Holds the production secrets.
 /deploy
+/render.yaml
 
 # Ignore all default key files.
 /config/master.key

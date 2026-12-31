@@ -26,7 +26,7 @@ module Identity
       phone_digest = BlindIndex.digest(e164)
       enforce_resend_interval!(phone_digest)
 
-      code = OtpChallenge.generate_code
+      code = Identity::TestLogin.code_for(e164) || OtpChallenge.generate_code
       challenge = OtpChallenge.create!(
         phone_digest: phone_digest,
         purpose: @purpose,
