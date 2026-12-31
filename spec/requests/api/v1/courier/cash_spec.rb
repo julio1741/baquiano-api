@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe "Courier cash balance and handovers", type: :request do
   it "shows the courier's cash balance and initiates a handover" do
     courier = create(:courier, cash_enabled: true, maximum_cash_exposure: 5_000)
-    delivery = create(:delivery, courier: courier)
+    delivery = create(:delivery, courier: courier, status: "at_customer")
     delivery.order.update!(payment_method: "cash")
     Payments::CreatePaymentIntent.call(order: delivery.order)
     headers = auth_headers_for(courier.user, app_type: "courier")

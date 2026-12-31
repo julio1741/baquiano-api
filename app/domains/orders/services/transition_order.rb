@@ -55,6 +55,8 @@ module Orders
       # directly from a controller, always actor: system.
       %w[ready_for_pickup courier_search] => { actor: :system, event_type: "OrderStatusChanged" },
       %w[courier_search courier_assigned] => { actor: :system, event_type: "CourierAssigned" },
+      %w[courier_assigned courier_search] => { actor: :system, event_type: "OrderStatusChanged" },
+      %w[courier_at_merchant courier_search] => { actor: :system, event_type: "OrderStatusChanged" },
       %w[courier_assigned courier_at_merchant] => { actor: :system, event_type: "CourierArrivedAtMerchant" },
       %w[courier_at_merchant picked_up] => {
         actor: :system, timestamp_column: :picked_up_at, event_type: "OrderPickedUp"
@@ -74,6 +76,7 @@ module Orders
       # Driven by Payments::RequestRefund/DecideRefund (Increment 6).
       %w[delivered refund_pending] => { actor: :system, event_type: "RefundRequested" },
       %w[merchant_rejected refund_pending] => { actor: :system, event_type: "RefundRequested" },
+      %w[delivery_failed refund_pending] => { actor: :system, event_type: "RefundRequested" },
       %w[cancelled refund_pending] => { actor: :system, event_type: "RefundRequested" },
       %w[refund_pending refunded] => { actor: :system, event_type: "RefundCompleted" },
       %w[refund_pending partially_refunded] => { actor: :system, event_type: "RefundCompleted" },

@@ -120,6 +120,34 @@ RSpec.describe "Courier profile and delivery execution", type: :request do
       expect(manual_delivery.order.reload.current_status).to eq("courier_assigned")
     end
 
+    it "shows the customer's contact details only while the delivery is active" do
+      headers = auth_headers_for(assigned_courier.user, app_type: "courier")
+      fetch = lambda do
+        get "/api/v1/courier/deliveries", headers: headers
+        response.parsed_body.sole
+      end
+
+      expect(fetch.call).to include("customer" => nil, "dropoff_location" => nil)
+      expect(fetch.call["order"]).to include("public_number" => manual_delivery.order.public_number,
+                                             "payment_captured" => false)
+
+      Deliveries::TransitionDelivery.call(delivery: manual_delivery, to_status: "accepted", actor_type: "system")
+      expect(fetch.call["customer"]["phone"]).to start_with("+58")
+
+      Deliveries::TransitionDelivery.call(delivery: manual_delivery, to_status: "failed", actor_type: "system",
+                                          failure_reason: "customer_absent")
+      expect(fetch.call).to include("customer" => nil, "dropoff_location" => nil)
+    end
+
+    it "treats a repeated pickup as already done" do
+      headers = auth_headers_for(assigned_courier.user, app_type: "courier")
+      %w[accept arrive_at_merchant confirm_pickup confirm_pickup].each do |action|
+        post "/api/v1/courier/deliveries/#{manual_delivery.id}/#{action}", headers: headers
+        expect(response).to have_http_status(:ok), action
+      end
+      expect(response.parsed_body["status"]).to eq("en_route")
+    end
+
     it "hides it from any other courier" do
       other = create(:courier, status: "active", approval_status: "approved")
       post "/api/v1/courier/deliveries/#{manual_delivery.id}/accept",

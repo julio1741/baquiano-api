@@ -22,6 +22,12 @@ class Rack::Attack
     request.ip if request.post? && request.path.match?(%r{\A/api/v1/\w+/otp/verify\z})
   end
 
+  # The delivery PIN has only 10,000 values and proves the customer got their
+  # order, so guesses are limited per delivery, whatever IP they come from.
+  throttle("delivery-pin", limit: 10, period: 15.minutes) do |request|
+    request.path.downcase if request.post? && request.path.match?(%r{\A/api/v1/courier/deliveries/[^/]+/confirm_delivery/?\z}i)
+  end
+
   self.throttled_responder = lambda do |request|
     retry_after = (request.env["rack.attack.match_data"] || {})[:period]
     headers = { "Content-Type" => "application/json" }

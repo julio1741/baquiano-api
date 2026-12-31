@@ -27,6 +27,9 @@ module Deliveries
         actor: :system, timestamp_column: :accepted_at, also_set: [ :assigned_at ], event_type: "CourierAssigned"
       },
       %w[assigned accepted] => { actor: :courier, timestamp_column: :accepted_at, event_type: "CourierAssigned" },
+      # Taken back by an operator (Deliveries::AssignCourier) before pickup.
+      %w[accepted assigned] => { actor: :system, timestamp_column: :assigned_at, event_type: "CourierAssigned" },
+      %w[at_merchant assigned] => { actor: :system, timestamp_column: :assigned_at, event_type: "CourierAssigned" },
       %w[accepted at_merchant] => {
         actor: :courier, timestamp_column: :arrived_at_merchant_at, event_type: "CourierArrivedAtMerchant"
       },

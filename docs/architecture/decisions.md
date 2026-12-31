@@ -593,3 +593,17 @@ silent no-op that kept the first courier).
 `otp-requests/ip` allows 10 codes per 15 minutes per IP. Mobile carriers put
 many customers behind one address, so a busy hour could lock out real people.
 Revisit with real traffic before opening the pilot.
+
+## Dispatch can be undone until pickup, and failures surface
+
+- An operator can take a delivery back from `accepted`/`at_merchant` (a
+  breakdown would otherwise strand a good order). The order returns to
+  `courier_search`. After pickup the courier has the food, so it's final.
+- `Deliveries::FailByCourier` opens a refund request when the undelivered
+  order was already paid by Pago Móvil, and refuses once cash was collected.
+  Whether to actually refund is still the operator's call.
+- `AssignCourier` checks the cash limit up front (held + still to collect).
+  A courier with no `maximum_cash_exposure` can't take cash orders.
+- Cash can only be collected once the delivery is `at_customer`.
+- Couriers see the customer's name, phone and address only from accepting
+  until the delivery ends. PIN guesses are limited per delivery (10/15 min).

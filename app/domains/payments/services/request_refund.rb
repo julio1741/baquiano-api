@@ -4,7 +4,7 @@ module Payments
     # under mobile_payment may already have a captured payment (it's
     # collected upfront, before the merchant ever sees the order), so it
     # needs the same refund path as a delivered or admin-cancelled one.
-    TRANSITIONABLE_ORDER_STATUSES = %w[delivered merchant_rejected cancelled].freeze
+    TRANSITIONABLE_ORDER_STATUSES = %w[delivered merchant_rejected cancelled delivery_failed].freeze
 
     def self.call(...) = new(...).call
 
