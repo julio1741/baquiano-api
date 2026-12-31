@@ -297,9 +297,7 @@ entorno corriendo (invisible a RSpec porque las specs llaman los jobs de
 forma síncrona); y el enganche de `RiskDecision` descrito arriba. Ver
 [`docs/architecture/decisions.md`](docs/architecture/decisions.md) para lo
 pendiente (9 de los 28 eventos de dominio de la sección 15 aún no se
-emiten, sin autoservicio de soporte para comercio, sin scheduler/cron para
-ejecutar los jobs de mantenimiento — se invocan manualmente o vía consola
-por ahora). 208 tests en total.
+emiten, sin autoservicio de soporte para comercio).
 
 Con el Incremento 7 se completa el MVP descrito en el prompt maestro
 (Incrementos 0-7). Las decisiones marcadas como pendientes de validación
