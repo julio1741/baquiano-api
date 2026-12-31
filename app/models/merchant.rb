@@ -3,7 +3,14 @@ class Merchant < ApplicationRecord
   has_many :branches, dependent: :restrict_with_error
   has_many :settlements, as: :beneficiary, dependent: :restrict_with_error
 
-  enum :vertical, { restaurant: "restaurant", grocery: "grocery", pharmacy: "pharmacy" }, validate: true
+  # Widened from 3 to 7 values for merchant self-registration (see
+  # decisions.md) — pideloya-web's public sign-up form offers 7 Spanish
+  # business-type options with no narrower grouping that made product
+  # sense, so the enum grew to match instead of lossily collapsing them.
+  enum :vertical, {
+    restaurant: "restaurant", fast_food: "fast_food", bakery: "bakery", pharmacy: "pharmacy",
+    grocery: "grocery", liquor_store: "liquor_store", other: "other"
+  }, validate: true
   enum :status, { pending: "pending", active: "active", suspended: "suspended" }, validate: true
 
   validates :slug, presence: true, uniqueness: true, format: { with: /\A[a-z0-9-]+\z/ }

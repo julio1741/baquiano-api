@@ -67,6 +67,7 @@ module Api
           if branch_params[:latitude].present? && branch_params[:longitude].present?
             attrs[:location] = RGeo::Geographic.spherical_factory(srid: 4326)
               .point(branch_params[:longitude].to_f, branch_params[:latitude].to_f)
+            attrs[:needs_geolocation] = false
           end
 
           attrs
@@ -84,6 +85,7 @@ module Api
             address_text: branch.address_text,
             latitude: branch.location&.y,
             longitude: branch.location&.x,
+            needs_geolocation: branch.needs_geolocation,
             preparation_time_minutes: branch.preparation_time_minutes,
             accepts_cash: branch.accepts_cash,
             accepts_mobile_payment: branch.accepts_mobile_payment,

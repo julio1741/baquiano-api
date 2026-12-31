@@ -59,7 +59,8 @@ module Api
             accepts_mobile_payment: branch.accepts_mobile_payment,
             accepts_pos_on_delivery: branch.accepts_pos_on_delivery,
             paused_at: branch.paused_at,
-            pause_reason: branch.pause_reason
+            pause_reason: branch.pause_reason,
+            needs_geolocation: branch.needs_geolocation
           }
         end
       end

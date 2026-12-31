@@ -481,3 +481,86 @@ name, and defining a column with that name raises
 `ActiveRecord::DangerousAttributeError` at boot. Caught before the model
 was even written, via a disposable scratch-class test. Documented directly
 in the migration file's own comment as well as here.
+
+## Merchant self-registration approves with a provisional Branch location, not a real one
+
+`branches.location` is a `geography(Point,4326) NOT NULL` column, but
+pideloya-web's public sign-up form (`/comercio/registro`) deliberately
+collects only a free-text address reference, no coordinates — that's how
+addresses work in Barinas today. `Organizations::ApproveMerchantRegistration`
+resolves this by creating the Branch with a provisional centroid inside the
+already-placeholder Barinas bounding box (`db/seeds.rb`, -70.35..-70.10,
+8.55..8.75 → centroid -70.225, 8.65) and `needs_geolocation: true`.
+`Api::V1::Admin::BranchesController#update` clears the flag automatically
+once an admin supplies real latitude/longitude — no new endpoint or admin UI
+needed for that half, though pideloya-admin doesn't yet have a screen that
+surfaces "needs_geolocation" branches for an admin to go fix (that's
+`pideloya-admin` work, not backend). Until that screen exists, an approved
+merchant's branch is live at the wrong coordinates for
+distance/coverage/dispatch purposes.
+
+## Merchant.vertical widened from 3 to 7 values for self-registration
+
+`Merchant#vertical` was `restaurant`/`grocery`/`pharmacy`. pideloya-web's
+sign-up form offers 7 Spanish business types (Restaurante, Comida rápida,
+Panadería, Farmacia, Abasto/Bodegón, Licorería, Otro) with no product-sane
+way to collapse them into 3 — "Comida rápida" isn't really "restaurant," and
+"Licorería" isn't "grocery." Rather than build a lossy 7→3 mapping table,
+the enum grew to `restaurant`/`fast_food`/`bakery`/`pharmacy`/`grocery`/
+`liquor_store`/`other`, and `MerchantRegistrationRequest#business_type`
+mirrors it exactly, so `Organizations::ApproveMerchantRegistration` copies
+the value straight across with no translation step. No other code branches
+on `vertical` today (checked: only `Api::V1::Admin::MerchantsController`'s
+param allowlist and the factory reference it), so widening it was a
+same-day, no-migration change — the column has always been an unconstrained
+`string`.
+
+## `Identity::VerifyOtp`'s `profile_required` error is a live bug for merchant self-registration, not just a gap in the new feature
+
+`Identity::VerifyOtp#create_user!` (`app/domains/identity/services/verify_otp.rb`)
+raises `ValidationError` (`profile_required`) the first time it sees a
+phone number without `first_name`/`last_name` — by design, there's no
+separate "sign up" endpoint (see the "no separate sign up endpoint" entry
+above). `pideloya-comercio`'s `src/lib/auth.ts` already sends these as
+optional params to `/otp/verify` for exactly this reason. `pideloya-web`'s
+`src/lib/otp.ts` did not, which meant `/comercio/registro` — the one place
+where the phone number is guaranteed to belong to a brand-new `User` — was
+failing OTP verification for every genuinely new merchant before this
+fix, independent of merchant self-registration existing at all.
+
+Fixed in `pideloya-web` by collecting the responsible person's first/last
+name in step 1 (before requesting the OTP, alongside the phone number)
+instead of in step 3 ("identidad del responsable", which stays optional —
+it now only covers the RIF/cédula and person-type fields). `verifyOtp()`
+sends `first_name`/`last_name` the same way `pideloya-comercio` already
+does. No backend change was needed or made; `first_name`/`last_name` stay
+required on first verification for every namespace, matching every other
+PideloYa app.
+
+## Merchant registration's Pago Móvil payout details have no home in Settlements yet
+
+The registration form collects a payout bank/phone/document for Pago
+Móvil, intended to eventually fund how `Settlements` pays the merchant out.
+`app/domains/settlements` and `Settlement` were checked before deciding
+where to put these: there is no beneficiary payout-profile model today —
+`Settlement` only has a free-text `payment_reference` filled in at
+`mark_paid` time. Rather than invent a new Settlements-domain model for
+this (out of scope for self-registration), these three fields are stored
+encrypted directly on `MerchantRegistrationRequest`
+(`payment_bank`/`payment_phone_encrypted`/`payment_document_encrypted`).
+Wiring them into an actual payout mechanism is unstarted Settlements-domain
+work.
+
+## `Idempotency::Perform` gets its first real caller
+
+`MerchantRegistrationRequestsController#create` is the first production
+call site for `Idempotency::Perform` (previously exercised only by its own
+spec) — chosen over a bespoke `idempotency_key` column because the
+service's own comment already says new call sites should prefer it over a
+retrofit. One non-obvious wrinkle found while wiring it up: `authorize`
+must run *inside* the idempotency block, not before it. `MerchantRegistrationRequestPolicy#create?`
+denies a second submission once one is already `submitted`/`approved` — if
+`authorize` ran before checking for an existing idempotent match, a
+same-key replay of an already-succeeded request would re-evaluate that
+policy against the record it just created and get rejected with 403
+instead of replaying cleanly.

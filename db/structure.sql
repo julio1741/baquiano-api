@@ -120,6 +120,7 @@ CREATE TABLE public.branches (
     lock_version integer DEFAULT 0 NOT NULL,
     created_at timestamp(6) with time zone NOT NULL,
     updated_at timestamp(6) with time zone NOT NULL,
+    needs_geolocation boolean DEFAULT false NOT NULL,
     CONSTRAINT branches_minimum_order_amount_non_negative CHECK (((minimum_order_amount IS NULL) OR (minimum_order_amount >= 0))),
     CONSTRAINT branches_preparation_time_minutes_positive CHECK (((preparation_time_minutes IS NULL) OR (preparation_time_minutes > 0)))
 );
@@ -706,6 +707,37 @@ CREATE TABLE public.location_pings (
     simulated_location_suspected boolean DEFAULT false NOT NULL,
     anomaly_flags jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp(6) with time zone NOT NULL
+);
+
+
+--
+-- Name: merchant_registration_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.merchant_registration_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    review_status character varying DEFAULT 'submitted'::character varying NOT NULL,
+    reviewed_by_user_id uuid,
+    reviewed_at timestamp with time zone,
+    rejection_reason character varying,
+    business_name character varying NOT NULL,
+    business_type character varying NOT NULL,
+    description text,
+    address_reference character varying NOT NULL,
+    zone character varying,
+    contact_name character varying,
+    tax_id_encrypted text,
+    person_type character varying,
+    payment_bank character varying NOT NULL,
+    payment_phone_encrypted text,
+    payment_document_encrypted text,
+    organization_id uuid,
+    merchant_id uuid,
+    branch_id uuid,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_at timestamp(6) with time zone NOT NULL,
+    updated_at timestamp(6) with time zone NOT NULL
 );
 
 
@@ -1887,6 +1919,14 @@ ALTER TABLE ONLY public.location_pings
 
 
 --
+-- Name: merchant_registration_requests merchant_registration_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_registration_requests
+    ADD CONSTRAINT merchant_registration_requests_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: merchants merchants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2961,6 +3001,48 @@ CREATE INDEX index_location_pings_on_delivery_id ON public.location_pings USING 
 --
 
 CREATE INDEX index_location_pings_on_location ON public.location_pings USING gist (location);
+
+
+--
+-- Name: index_merchant_registration_requests_on_branch_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_registration_requests_on_branch_id ON public.merchant_registration_requests USING btree (branch_id);
+
+
+--
+-- Name: index_merchant_registration_requests_on_merchant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_registration_requests_on_merchant_id ON public.merchant_registration_requests USING btree (merchant_id);
+
+
+--
+-- Name: index_merchant_registration_requests_on_organization_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_registration_requests_on_organization_id ON public.merchant_registration_requests USING btree (organization_id);
+
+
+--
+-- Name: index_merchant_registration_requests_on_review_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_registration_requests_on_review_status ON public.merchant_registration_requests USING btree (review_status);
+
+
+--
+-- Name: index_merchant_registration_requests_on_reviewed_by_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_registration_requests_on_reviewed_by_user_id ON public.merchant_registration_requests USING btree (reviewed_by_user_id);
+
+
+--
+-- Name: index_merchant_registration_requests_on_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_registration_requests_on_user_id ON public.merchant_registration_requests USING btree (user_id);
 
 
 --
@@ -4262,6 +4344,14 @@ ALTER TABLE ONLY public.ledger_transactions
 
 
 --
+-- Name: merchant_registration_requests fk_rails_4de44dc4dd; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_registration_requests
+    ADD CONSTRAINT fk_rails_4de44dc4dd FOREIGN KEY (organization_id) REFERENCES public.organizations(id);
+
+
+--
 -- Name: vehicles fk_rails_4e457adf26; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4355,6 +4445,14 @@ ALTER TABLE ONLY public.products
 
 ALTER TABLE ONLY public.cart_items
     ADD CONSTRAINT fk_rails_681a180e84 FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+
+--
+-- Name: merchant_registration_requests fk_rails_681c800de2; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_registration_requests
+    ADD CONSTRAINT fk_rails_681c800de2 FOREIGN KEY (reviewed_by_user_id) REFERENCES public.users(id);
 
 
 --
@@ -4638,6 +4736,14 @@ ALTER TABLE ONLY public.service_areas
 
 
 --
+-- Name: merchant_registration_requests fk_rails_b4eae480d0; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_registration_requests
+    ADD CONSTRAINT fk_rails_b4eae480d0 FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+
+--
 -- Name: reconciliation_items fk_rails_b5d1a09b1a; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4830,6 +4936,14 @@ ALTER TABLE ONLY public.service_areas
 
 
 --
+-- Name: merchant_registration_requests fk_rails_e33bb45137; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_registration_requests
+    ADD CONSTRAINT fk_rails_e33bb45137 FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
 -- Name: delivery_fee_rules fk_rails_e35321d094; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4934,6 +5048,14 @@ ALTER TABLE ONLY public.orders
 
 
 --
+-- Name: merchant_registration_requests fk_rails_ff5805ca51; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_registration_requests
+    ADD CONSTRAINT fk_rails_ff5805ca51 FOREIGN KEY (merchant_id) REFERENCES public.merchants(id);
+
+
+--
 -- Name: cart_items fk_rails_ffa5d55b09; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4948,6 +5070,8 @@ ALTER TABLE ONLY public.cart_items
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20260825203001'),
+('20260825203000'),
 ('20260821013941'),
 ('20260821013552'),
 ('20260821013134'),

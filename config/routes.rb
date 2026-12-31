@@ -99,6 +99,8 @@ Rails.application.routes.draw do
         post "session/refresh", to: "sessions#refresh"
         delete "session", to: "sessions#destroy"
 
+        resources :registration_requests, only: [ :create ]
+
         resources :branches, only: %i[index show update] do
           member do
             post :pause
@@ -140,6 +142,12 @@ Rails.application.routes.draw do
         resources :role_assignments, only: %i[create destroy]
 
         resources :organizations, only: %i[index show create update destroy]
+        resources :merchant_registration_requests, only: %i[index show] do
+          member do
+            post :approve
+            post :reject
+          end
+        end
         resources :merchants, only: %i[index show create update destroy]
         resources :branches, only: %i[index show create update destroy] do
           member do

@@ -11,6 +11,7 @@ class User < ApplicationRecord
   has_many :role_assignments, dependent: :destroy
   has_one :customer, dependent: :destroy
   has_one :courier, dependent: :destroy
+  has_many :merchant_registration_requests, dependent: :destroy
   has_many :notifications, dependent: :destroy
   has_many :notification_preferences, dependent: :destroy
 
