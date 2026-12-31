@@ -1,0 +1,128 @@
+# Producción completa en un solo servidor. Los cuatro repositorios van en
+# carpetas hermanas. Los valores salen de deploy/.env (ver preparar.sh).
+name: pideloya
+
+x-logs: &logs
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+x-api: &api
+  image: pideloya/api
+  build: ..
+  restart: unless-stopped
+  logging: *logs
+  environment:
+    DATABASE_HOST: db
+    DATABASE_NAME: ${BASE_DE_DATOS:-pideloya}
+    DATABASE_USERNAME: pideloya
+    DATABASE_PASSWORD: ${DATABASE_PASSWORD:?}
+    REDIS_URL: redis://redis:6379/0
+    CORS_ORIGINS: https://${DOMINIO:?},https://admin.${DOMINIO},https://comercio.${DOMINIO}
+    RAILS_MAX_THREADS: "5"
+    SECRET_KEY_BASE: ${SECRET_KEY_BASE:?}
+    AR_ENCRYPTION_PRIMARY_KEY: ${AR_ENCRYPTION_PRIMARY_KEY:?}
+    AR_ENCRYPTION_DETERMINISTIC_KEY: ${AR_ENCRYPTION_DETERMINISTIC_KEY:?}
+    AR_ENCRYPTION_KEY_DERIVATION_SALT: ${AR_ENCRYPTION_KEY_DERIVATION_SALT:?}
+    BLIND_INDEX_PEPPER: ${BLIND_INDEX_PEPPER:?}
+
+x-front: &front
+  restart: unless-stopped
+  logging: *logs
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      POSTGRES_USER: pideloya
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?}
+      POSTGRES_DB: pideloya
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ../docker/db-init/20_drop_unused_postgis_extensions.sh:/docker-entrypoint-initdb.d/20_drop_unused_postgis_extensions.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pideloya"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    logging: *logs
+    command: redis-server --appendonly yes
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  api:
+    <<: *api
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:3000/health/ready"]
+      interval: 10s
+      start_period: 90s
+      retries: 6
+
+  # Cancela pedidos sin respuesta y corre config/schedule.yml.
+  sidekiq:
+    <<: *api
+    command: bundle exec sidekiq
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    <<: *front
+    image: pideloya/web
+    build:
+      context: ../../pideloya-web
+      args:
+        NEXT_PUBLIC_PIDELOYA_API_BASE_URL: https://api.${DOMINIO}
+        NEXT_PUBLIC_COMERCIO_APP_URL: https://comercio.${DOMINIO}
+        NEXT_PUBLIC_PILOT_LATITUDE: ${PILOTO_LATITUD:?}
+        NEXT_PUBLIC_PILOT_LONGITUDE: ${PILOTO_LONGITUD:?}
+        NEXT_PUBLIC_PAGO_MOVIL_BANK: ${PAGO_MOVIL_BANCO:-}
+        NEXT_PUBLIC_PAGO_MOVIL_PHONE: ${PAGO_MOVIL_TELEFONO:-}
+        NEXT_PUBLIC_PAGO_MOVIL_DOCUMENT: ${PAGO_MOVIL_DOCUMENTO:-}
+        NEXT_PUBLIC_OPERATIONS_PHONE: ${TELEFONO_OPERACIONES:-}
+
+  admin:
+    <<: *front
+    image: pideloya/admin
+    build:
+      context: ../../pideloya-admin
+      args:
+        NEXT_PUBLIC_PIDELOYA_API_BASE_URL: https://api.${DOMINIO}
+
+  comercio:
+    <<: *front
+    image: pideloya/comercio
+    build:
+      context: ../../pideloya-comercio
+      args:
+        NEXT_PUBLIC_PIDELOYA_API_BASE_URL: https://api.${DOMINIO}
+
+  # Única puerta de entrada; obtiene y renueva los certificados.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      DOMINIO: ${DOMINIO}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [api, web, admin, comercio]
+
+volumes:
+  postgres:
+  redis:
+  caddy:

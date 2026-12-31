@@ -10,6 +10,7 @@
 # Ignore all environment files, except the checked-in example.
 /.env*
 !/.env.example
+/deploy/.env
 
 # Ignore all logfiles and tempfiles.
 /log/*

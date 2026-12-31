@@ -13,6 +13,7 @@ Rails.application.routes.draw do
 
   # Readiness probe: 200 only if Postgres and Redis are reachable.
   get "health/ready", to: "health#ready"
+  get "health/jobs", to: "health#jobs"
 
   namespace :api do
     namespace :v1 do

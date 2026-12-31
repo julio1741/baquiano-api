@@ -85,6 +85,11 @@ docker compose exec web bundle exec bundler-audit check --update
 docker compose exec web bundle exec rake rswag:specs:swaggerize   # regenera docs/openapi
 ```
 
+## Producción
+
+La publicación, los respaldos y la lista de salida están en
+[`docs/despliegue.md`](docs/despliegue.md); los archivos, en `deploy/`.
+
 ## Credenciales (`config/master.key`)
 
 Se generó localmente al crear el proyecto y **no está en el repo**

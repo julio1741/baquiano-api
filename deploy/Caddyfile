@@ -1,0 +1,45 @@
+(comun) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+		-X-Powered-By
+	}
+}
+
+(privado) {
+	header X-Robots-Tag "noindex, nofollow"
+}
+
+{$DOMINIO} {
+	import comun
+	reverse_proxy web:3000
+}
+
+www.{$DOMINIO} {
+	redir https://{$DOMINIO}{uri} permanent
+}
+
+admin.{$DOMINIO} {
+	import comun
+	import privado
+	reverse_proxy admin:3000
+}
+
+comercio.{$DOMINIO} {
+	import comun
+	import privado
+	reverse_proxy comercio:3000
+}
+
+api.{$DOMINIO} {
+	import comun
+	import privado
+	request_body {
+		max_size 2MB
+	}
+	reverse_proxy api:3000
+}

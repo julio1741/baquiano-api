@@ -23,6 +23,17 @@ namespace :pilot do
     end
   end
 
+  desc "Print a login code, for someone who can't receive it: TELEFONO=0412..."
+  task login_code: :environment do
+    national = ENV["TELEFONO"].to_s.gsub(/\D/, "").delete_prefix("58").delete_prefix("0")
+    abort "TELEFONO tiene que ser un celular como 0412-1234567" unless national.match?(/\A4\d{9}\z/)
+
+    code = OtpChallenge.generate_code
+    OtpChallenge.create!(phone_digest: BlindIndex.digest(Phone.e164("58", national)), purpose: "sign_in",
+                         code_digest: BlindIndex.digest(code), expires_at: Identity::RequestOtp::EXPIRY.from_now)
+    puts "Código: #{code} (vence en 5 minutos)"
+  end
+
   desc "Set the flat delivery fee in bolívares: MONTO=250.50"
   task delivery_fee: :environment do
     amount = ENV["MONTO"].to_s.tr(",", ".")

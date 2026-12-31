@@ -10,6 +10,18 @@ RSpec.describe "Health", type: :request do
     end
   end
 
+  describe "GET /health/jobs" do
+    it "reports whether a Sidekiq process is alive" do
+      allow(Sidekiq::ProcessSet).to receive(:new).and_return([], [ "process" ])
+
+      get "/health/jobs"
+      expect(response).to have_http_status(:service_unavailable)
+
+      get "/health/jobs"
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
   describe "GET /health/ready" do
     it "returns ok when the database and redis are reachable" do
       get "/health/ready"

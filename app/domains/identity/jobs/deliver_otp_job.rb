@@ -7,6 +7,10 @@ module Identity
   class DeliverOtpJob < ApplicationJob
     queue_as :notifications
 
+    # ActiveJob logs a job's arguments when it is enqueued and performed; here
+    # that would write every login code to the production log.
+    self.log_arguments = false
+
     def perform(otp_challenge_id, code)
       challenge = OtpChallenge.find_by(id: otp_challenge_id)
       return unless challenge&.usable?

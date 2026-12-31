@@ -10,6 +10,9 @@
 # Ignore all environment files.
 /.env*
 
+# Holds the production secrets.
+/deploy
+
 # Ignore all default key files.
 /config/master.key
 /config/credentials/*.key
