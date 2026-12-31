@@ -13,6 +13,8 @@ x-app: &app
     DATABASE_PASSWORD: ${DATABASE_PASSWORD:-baquiano}
     DATABASE_NAME: ${DATABASE_NAME:-baquiano_development}
     REDIS_URL: redis://redis:6379/0
+    # Local web apps: admin (3600), public site + ordering (3601), merchant (3002).
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3600,http://localhost:3601,http://localhost:3002}
     RAILS_MASTER_KEY: ${RAILS_MASTER_KEY:-}
     # Dev-only values (not real secrets). Generate your own with
     # `bin/rails db:encryption:init` for a real environment.

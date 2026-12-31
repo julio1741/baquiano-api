@@ -3,14 +3,17 @@ require "rails_helper"
 RSpec.describe "Customer orders", type: :request do
   let(:city) { create(:city) }
   let(:organization) { create(:organization) }
-  let(:branch) { create(:branch, organization: organization) }
-  let(:catalog) { create(:catalog, branch: branch) }
+  let(:branch) { create(:branch, organization: organization, status: "active", accepts_cash: true) }
+  let(:catalog) { create(:catalog, branch: branch, status: "published") }
   let(:category) { create(:category, catalog: catalog) }
   let(:product) { create(:product, catalog: catalog, category: category, base_price_amount: 1_000, currency: "VES") }
   let(:customer_user) { create(:user) }
   let(:headers) { auth_headers_for(customer_user, app_type: "customer") }
 
-  before { Customers::EnsureProfile.call(user: customer_user) }
+  before do
+    Customers::EnsureProfile.call(user: customer_user)
+    create(:service_area, branch: branch, city: city)
+  end
 
   def build_quote(idempotency_key: "quote-1")
     post "/api/v1/customer/branches/#{branch.id}/cart", headers: headers
@@ -51,6 +54,29 @@ RSpec.describe "Customer orders", type: :request do
 
       expect(response.parsed_body["id"]).to eq(first_id)
       expect(Order.count).to eq(1)
+    end
+
+    it "refuses the order if the branch paused after quoting" do
+      quote_id = build_quote
+      branch.pause!
+
+      post "/api/v1/customer/quotes/#{quote_id}/orders",
+           params: { payment_method: "cash", idempotency_key: "paused" }, headers: headers, as: :json
+
+      expect(response).to have_http_status(:conflict)
+      expect(response.parsed_body["error"]["code"]).to eq("branch_unavailable")
+      expect(Order.count).to eq(0)
+    end
+
+    it "refuses a payment method the branch does not accept" do
+      branch.update!(accepts_cash: false)
+      quote_id = build_quote
+
+      post "/api/v1/customer/quotes/#{quote_id}/orders",
+           params: { payment_method: "cash", idempotency_key: "no-cash" }, headers: headers, as: :json
+
+      expect(response).to have_http_status(:conflict)
+      expect(response.parsed_body["error"]["code"]).to eq("payment_method_not_accepted")
     end
 
     it "denies placing an order from someone else's quote" do

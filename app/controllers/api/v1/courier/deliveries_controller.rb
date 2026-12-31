@@ -14,6 +14,12 @@ module Api
           render json: delivery_body(delivery)
         end
 
+        # Only for deliveries an admin assigned by hand; one won through a
+        # dispatch offer is already accepted (Dispatch::RespondToOffer).
+        def accept
+          render json: delivery_body(transition(to_status: "accepted"))
+        end
+
         def arrive_at_merchant
           render json: delivery_body(transition(to_status: "at_merchant"))
         end

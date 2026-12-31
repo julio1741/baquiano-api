@@ -20,6 +20,8 @@ module Api
             id: branch.id,
             name: branch.name,
             slug: branch.slug,
+            address_text: branch.address_text,
+            vertical: branch.merchant.vertical,
             delivery_model: branch.delivery_model,
             preparation_time_minutes: branch.preparation_time_minutes,
             accepts_cash: branch.accepts_cash,

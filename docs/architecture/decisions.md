@@ -564,3 +564,18 @@ denies a second submission once one is already `submitted`/`approved` — if
 same-key replay of an already-succeeded request would re-evaluate that
 policy against the record it just created and get rejected with 403
 instead of replaying cleanly.
+
+## Quotes and orders enforce that the branch can actually serve them
+
+`Orders::EnsureBranchCanServe` rejects quoting or placing an order when the
+branch is paused/inactive or no active `ServiceArea` of *that branch* covers
+the address. Before this, only the coverage listing hid such branches, so a
+direct request could still order from them. `PlaceOrder` also rejects payment
+methods the branch doesn't accept, and `Carts::AddItem` rejects inactive or
+unpublished products.
+
+## Manually assigned deliveries need the courier to accept them
+
+`admin/deliveries/:id/assign` leaves a delivery in `assigned`, and nothing
+exposed the `assigned → accepted` transition, so manual dispatch was a dead
+end. `POST /api/v1/courier/deliveries/:id/accept` closes that gap.

@@ -74,6 +74,7 @@ Rails.application.routes.draw do
           resources :delivery_incidents, only: [ :create ]
 
           member do
+            post :accept
             post :arrive_at_merchant
             post :confirm_pickup
             post :arrive_at_customer

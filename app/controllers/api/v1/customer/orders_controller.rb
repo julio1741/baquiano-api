@@ -54,6 +54,7 @@ module Api
           {
             id: order.id,
             public_number: order.public_number,
+            branch_name: order.merchant_snapshot["branch_name"],
             current_status: order.current_status,
             payment_status: order.payment_status,
             currency: order.currency,

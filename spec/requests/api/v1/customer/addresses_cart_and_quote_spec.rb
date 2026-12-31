@@ -3,14 +3,17 @@ require "rails_helper"
 RSpec.describe "Customer addresses, cart and quote", type: :request do
   let(:city) { create(:city) }
   let(:organization) { create(:organization) }
-  let(:branch) { create(:branch, organization: organization) }
-  let(:catalog) { create(:catalog, branch: branch) }
+  let(:branch) { create(:branch, organization: organization, status: "active", accepts_cash: true) }
+  let(:catalog) { create(:catalog, branch: branch, status: "published") }
   let(:category) { create(:category, catalog: catalog) }
   let(:product) { create(:product, catalog: catalog, category: category, base_price_amount: 1_000, currency: "VES") }
   let(:customer_user) { create(:user) }
   let(:headers) { auth_headers_for(customer_user, app_type: "customer") }
 
-  before { Customers::EnsureProfile.call(user: customer_user) }
+  before do
+    Customers::EnsureProfile.call(user: customer_user)
+    create(:service_area, branch: branch, city: city)
+  end
 
   describe "addresses" do
     it "creates, lists, updates and archives an address, enforcing a single default" do
@@ -37,6 +40,24 @@ RSpec.describe "Customer addresses, cart and quote", type: :request do
 
       get "/api/v1/customer/addresses", headers: headers
       expect(response.parsed_body.map { |a| a["id"] }).not_to include(first_id)
+    end
+
+    it "resolves the city from the location when the client does not send one" do
+      post "/api/v1/customer/addresses",
+           params: { recipient_name: "Ana", original_text: "Frente a la plaza", latitude: 8.61, longitude: -70.21 },
+           headers: headers, as: :json
+
+      expect(response).to have_http_status(:created)
+      expect(Address.find(response.parsed_body["id"]).city_id).to eq(city.id)
+    end
+
+    it "rejects a location outside every service area when no city is sent" do
+      post "/api/v1/customer/addresses",
+           params: { recipient_name: "Ana", original_text: "Lejos", latitude: 0.0, longitude: 0.0 },
+           headers: headers, as: :json
+
+      expect(response).to have_http_status(:conflict)
+      expect(response.parsed_body["error"]["code"]).to eq("address_not_covered")
     end
 
     it "denies access to another customer's address" do
@@ -99,6 +120,41 @@ RSpec.describe "Customer addresses, cart and quote", type: :request do
 
       expect(response).to have_http_status(:conflict)
       expect(response.parsed_body["error"]["code"]).to eq("cart_empty")
+    end
+
+    def quote_for(address, key: "guard")
+      post "/api/v1/customer/branches/#{branch.id}/cart", headers: headers
+      cart_id = response.parsed_body["id"]
+      post "/api/v1/customer/carts/#{cart_id}/items", params: { product_id: product.id, quantity: 1 },
+                                                       headers: headers, as: :json
+      post "/api/v1/customer/carts/#{cart_id}/quotes",
+           params: { address_id: address.id, idempotency_key: key }, headers: headers, as: :json
+    end
+
+    it "refuses a quote while the branch is paused" do
+      branch.pause!
+      quote_for(create(:address, customer: customer_user.customer, city: city))
+
+      expect(response).to have_http_status(:conflict)
+      expect(response.parsed_body["error"]["code"]).to eq("branch_unavailable")
+    end
+
+    it "refuses a quote for an address only another branch covers" do
+      far = RGeo::Geographic.spherical_factory(srid: 4326).point(-60.0, 8.0)
+      quote_for(create(:address, customer: customer_user.customer, city: city, location: far))
+
+      expect(response).to have_http_status(:conflict)
+      expect(response.parsed_body["error"]["code"]).to eq("address_not_covered")
+    end
+
+    it "refuses to add an inactive product" do
+      product.update!(active: false)
+      post "/api/v1/customer/branches/#{branch.id}/cart", headers: headers
+      post "/api/v1/customer/carts/#{response.parsed_body['id']}/items",
+           params: { product_id: product.id, quantity: 1 }, headers: headers, as: :json
+
+      expect(response).to have_http_status(:conflict)
+      expect(response.parsed_body["error"]["code"]).to eq("product_unavailable")
     end
 
     it "denies acting on another customer's cart" do

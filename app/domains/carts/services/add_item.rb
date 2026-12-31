@@ -14,6 +14,10 @@ module Carts
     end
 
     def call
+      unless @product.active? && @product.catalog.published?
+        raise ConflictError.new("this product is not available", code: "product_unavailable")
+      end
+
       ActiveRecord::Base.transaction do
         item = CartItem.create!(
           cart: @cart,

@@ -8,7 +8,7 @@ module Geography
         .where.not(branch_id: nil)
         .select(:branch_id)
 
-      Branch.where(id: branch_ids, status: "active").where(paused_at: nil)
+      Branch.where(id: branch_ids, status: "active").where(paused_at: nil).includes(:merchant)
     end
   end
 end

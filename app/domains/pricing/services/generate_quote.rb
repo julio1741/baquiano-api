@@ -25,6 +25,7 @@ module Pricing
       unless @cart.customer_id == @address.customer_id
         raise ValidationError.new("address does not belong to this customer", code: "address_customer_mismatch")
       end
+      Orders::EnsureBranchCanServe.call(branch: @cart.branch, address: @address)
 
       subtotal = @cart.cart_items.sum(&:line_total)
       tax = @cart.cart_items.sum { |item| tax_for(item) }

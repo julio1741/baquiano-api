@@ -30,6 +30,10 @@ module Orders
       end
       raise ConflictError.new("quote already used", code: "quote_already_used") if @quote.consumed?
       raise ConflictError.new("quote expired", code: "quote_expired") if @quote.expired?
+      unless accepts_payment_method?
+        raise ConflictError.new("this branch does not accept that payment method", code: "payment_method_not_accepted")
+      end
+      Orders::EnsureBranchCanServe.call(branch: @quote.branch, address: @quote.address)
 
       ActiveRecord::Base.transaction do
         @quote.consume!
@@ -50,6 +54,12 @@ module Orders
     end
 
     private
+
+    def accepts_payment_method?
+      branch = @quote.branch
+      { "cash" => branch.accepts_cash, "mobile_payment" => branch.accepts_mobile_payment,
+        "pos_on_delivery" => branch.accepts_pos_on_delivery }.fetch(@payment_method)
+    end
 
     def create_order!
       branch = @quote.branch

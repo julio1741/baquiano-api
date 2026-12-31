@@ -99,4 +99,34 @@ RSpec.describe "Courier profile and delivery execution", type: :request do
     expect(response).to have_http_status(:created)
     expect(DeliveryIncident.count).to eq(1)
   end
+
+  describe "POST /api/v1/courier/deliveries/:id/accept" do
+    let(:assigned_courier) { create(:courier, status: "active", approval_status: "approved") }
+    let(:manual_delivery) do
+      create(:order, current_status: "courier_search").then { |order| create(:delivery, order: order) }
+    end
+
+    before do
+      Deliveries::TransitionDelivery.call(delivery: manual_delivery, to_status: "assigned", actor_type: "system",
+                                          extra_attrs: { courier_id: assigned_courier.id })
+    end
+
+    it "lets the courier take a delivery an admin assigned by hand" do
+      post "/api/v1/courier/deliveries/#{manual_delivery.id}/accept",
+           headers: auth_headers_for(assigned_courier.user, app_type: "courier")
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["status"]).to eq("accepted")
+      expect(manual_delivery.order.reload.current_status).to eq("courier_assigned")
+    end
+
+    it "hides it from any other courier" do
+      other = create(:courier, status: "active", approval_status: "approved")
+      post "/api/v1/courier/deliveries/#{manual_delivery.id}/accept",
+           headers: auth_headers_for(other.user, app_type: "courier")
+
+      expect(response).to have_http_status(:not_found)
+      expect(manual_delivery.reload.status).to eq("assigned")
+    end
+  end
 end

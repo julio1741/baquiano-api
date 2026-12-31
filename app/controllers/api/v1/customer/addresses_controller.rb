@@ -12,6 +12,7 @@ module Api
 
         def create
           address = current_customer.addresses.build(address_params.merge(location: point_from_params))
+          address.city_id ||= city_id_covering(address.location)
           authorize address
           address.save!
           render json: address_body(address), status: :created
@@ -43,6 +44,12 @@ module Api
 
         def point_from_params
           RGeo::Geographic.spherical_factory(srid: 4326).point(params[:longitude].to_f, params[:latitude].to_f)
+        end
+
+        # Clients only know a point on the map, never our city ids.
+        def city_id_covering(point)
+          city_id = Geography::CheckCoverage.call(longitude: point.x, latitude: point.y).pick(:city_id)
+          city_id || raise(ConflictError.new("we do not deliver to that location yet", code: "address_not_covered"))
         end
 
         def address_body(address)
