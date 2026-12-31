@@ -4,13 +4,17 @@ module Api
       class OrdersController < Api::V1::BaseController
         include Authenticatable
 
-        ACTIVE_STATUSES = %w[merchant_pending merchant_accepted preparing ready_for_pickup].freeze
+        # Everything still physically at the branch: an order stays listed
+        # until the courier picks it up, not just until it's marked ready.
+        ACTIVE_STATUSES = %w[merchant_pending merchant_accepted preparing ready_for_pickup courier_search
+                             courier_assigned courier_at_merchant].freeze
 
         def index
           branch = Branch.find(params[:branch_id])
           authorize Order.new(branch: branch, organization: branch.organization, merchant: branch.merchant), :index?
 
           orders = branch.orders.where(current_status: ACTIVE_STATUSES).order(placed_at: :asc)
+            .includes(:order_items, delivery: { courier: :user })
           render json: orders.map { |order| order_body(order) }
         end
 
@@ -25,7 +29,12 @@ module Api
         end
 
         def reject
-          order = transition(to_status: "merchant_rejected", reason_code: params[:reason_code], notes: params[:notes])
+          order = Order.find(params[:id])
+          authorize order, :update_status?
+          Orders::RejectByMerchant.call(
+            order: order, staff_user: current_user, reason_code: params[:reason_code], notes: params[:notes],
+            idempotency_key: params[:idempotency_key]
+          )
           render json: order_body(order.reload)
         end
 
@@ -41,13 +50,13 @@ module Api
 
         private
 
-        def transition(to_status:, reason_code: nil, notes: nil)
+        def transition(to_status:)
           order = Order.find(params[:id])
           authorize order, :update_status?
 
           Orders::TransitionOrder.call(
             order: order, to_status: to_status, actor_type: "merchant_staff", actor_user: current_user,
-            reason_code: reason_code, notes: notes, idempotency_key: params[:idempotency_key]
+            idempotency_key: params[:idempotency_key]
           )
           order
         end
@@ -58,6 +67,8 @@ module Api
             public_number: order.public_number,
             current_status: order.current_status,
             payment_status: order.payment_status,
+            payment_method: order.payment_method,
+            courier_name: order.delivery&.courier&.user&.first_name,
             currency: order.currency,
             total_amount: order.total_amount,
             customer_notes: order.customer_notes,

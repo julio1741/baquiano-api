@@ -55,6 +55,30 @@ RSpec.describe "Merchant order handling", type: :request do
     expect(order.reload.cancellation_reason_code).to eq("out_of_stock")
   end
 
+  it "keeps an order listed until the courier picks it up" do
+    waiting = create(:order, branch: branch, current_status: "courier_search")
+    at_branch = create(:order, branch: branch, current_status: "courier_at_merchant")
+    courier = create(:courier, user: create(:user, first_name: "Pedro"))
+    create(:delivery, order: at_branch, courier: courier, status: "at_merchant")
+    create(:order, branch: branch, current_status: "picked_up")
+
+    get "/api/v1/merchant/branches/#{branch.id}/orders", headers: staff_headers
+
+    names = response.parsed_body.to_h { |o| [ o["id"], o["courier_name"] ] }
+    expect(names).to eq(waiting.id => nil, at_branch.id => "Pedro")
+  end
+
+  it "opens a full refund when rejecting an order that was already paid" do
+    order = create(:order, branch: branch, current_status: "merchant_pending", payment_method: "mobile_payment")
+    create(:payment_intent, order: order, status: "captured", amount: 1_000)
+
+    post "/api/v1/merchant/orders/#{order.id}/reject", params: { reason_code: "out_of_stock" }, headers: staff_headers,
+                                                        as: :json
+
+    expect(response.parsed_body["current_status"]).to eq("refund_pending")
+    expect(order.refunds.sole).to have_attributes(status: "requested", amount: 1_000, reason_code: "merchant_rejected")
+  end
+
   it "requires a reason to reject" do
     order = create(:order, branch: branch, current_status: "merchant_pending")
 
