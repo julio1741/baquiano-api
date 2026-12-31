@@ -7,11 +7,16 @@ module Api
       class CouriersController < Api::V1::BaseController
         include Authenticatable
 
+        ACTIVE_DELIVERY_STATUSES = %w[assigned accepted at_merchant picked_up en_route at_customer].freeze
+
         def index
           authorize ::Courier
           couriers = ::Courier.all
           couriers = couriers.where(approval_status: params[:approval_status]) if params[:approval_status].present?
-          render json: couriers.map { |courier| courier_body(courier) }
+          active = Delivery.where(status: ACTIVE_DELIVERY_STATUSES).group(:courier_id).count
+          render json: couriers.includes(:user).map { |courier|
+            courier_body(courier).merge(active_deliveries: active.fetch(courier.id, 0))
+          }
         end
 
         def show
@@ -64,6 +69,8 @@ module Api
           {
             id: courier.id,
             user_id: courier.user_id,
+            name: "#{courier.user.first_name} #{courier.user.last_name}",
+            phone: Phone.e164(courier.user.phone_country_code, courier.user.phone_number),
             organization_id: courier.organization_id,
             courier_type: courier.courier_type,
             status: courier.status,

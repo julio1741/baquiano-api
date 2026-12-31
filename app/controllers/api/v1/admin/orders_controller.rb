@@ -8,6 +8,9 @@ module Api
       # docs/architecture/decisions.md.
       class OrdersController < Api::V1::BaseController
         include Authenticatable
+        include Api::V1::Admin::OrderContext
+
+        LIST_LIMIT = 200
 
         def index
           authorize Order.new, :index?
@@ -15,7 +18,7 @@ module Api
           orders = Order.all
           orders = orders.where(organization_id: params[:organization_id]) if params[:organization_id].present?
           orders = orders.where(current_status: params[:status]) if params[:status].present?
-          orders = orders.order(placed_at: :desc)
+          orders = orders.includes(ORDER_CONTEXT_INCLUDES).order(placed_at: :desc).limit(LIST_LIMIT)
           render json: orders.map { |order| order_body(order) }
         end
 
@@ -29,18 +32,14 @@ module Api
 
         def order_body(order)
           {
-            id: order.id,
-            public_number: order.public_number,
+            **order_context(order),
             organization_id: order.organization_id,
             merchant_id: order.merchant_id,
             branch_id: order.branch_id,
             customer_id: order.customer_id,
-            current_status: order.current_status,
             payment_status: order.payment_status,
             fulfillment_type: order.fulfillment_type,
             delivery_model: order.delivery_model,
-            currency: order.currency,
-            total_amount: order.total_amount,
             cancellation_reason_code: order.cancellation_reason_code,
             placed_at: order.placed_at,
             merchant_accepted_at: order.merchant_accepted_at,

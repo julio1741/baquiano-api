@@ -3,12 +3,13 @@ module Api
     module Admin
       class RefundsController < Api::V1::BaseController
         include Authenticatable
+        include Api::V1::Admin::OrderContext
 
         def index
           authorize Refund.new, :show?
           refunds = Refund.all
           refunds = refunds.where(status: params[:status]) if params[:status].present?
-          render json: refunds.order(requested_at: :desc).map { |refund| refund_body(refund) }
+          render json: refunds.includes(order: ORDER_CONTEXT_INCLUDES).order(requested_at: :desc).map { |refund| refund_body(refund) }
         end
 
         def show
@@ -46,7 +47,10 @@ module Api
         private
 
         def refund_body(refund)
+          paid = refund.payment_intent.mobile_payment_submissions.confirmed.last
           {
+            order: order_context(refund.order), origin_bank_code: paid&.origin_bank_code,
+            payment_reference: paid&.reference,
             id: refund.id, order_id: refund.order_id, status: refund.status, reason_code: refund.reason_code,
             reason_notes: refund.reason_notes, amount: refund.amount, currency: refund.currency,
             requested_by_user_id: refund.requested_by_user_id, approved_by_user_id: refund.approved_by_user_id,

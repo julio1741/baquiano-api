@@ -14,11 +14,9 @@ module Payments
         raise ConflictError.new("this submission has already been reviewed", code: "already_reviewed")
       end
 
-      if @approve
-        approve!
-      else
-        reject!
-      end
+      # Together or not at all: a reviewed submission whose payment didn't move
+      # would vanish from the queue with the order still waiting.
+      ActiveRecord::Base.transaction { @approve ? approve! : reject! }
     end
 
     private

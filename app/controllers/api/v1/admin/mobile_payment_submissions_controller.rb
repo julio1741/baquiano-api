@@ -3,11 +3,12 @@ module Api
     module Admin
       class MobilePaymentSubmissionsController < Api::V1::BaseController
         include Authenticatable
+        include Api::V1::Admin::OrderContext
 
         def index
           authorize PaymentIntent.new, :review?
           submissions = MobilePaymentSubmission.where(review_status: %w[submitted under_review duplicate])
-            .order(created_at: :asc)
+            .includes(payment_intent: { order: ORDER_CONTEXT_INCLUDES }).order(created_at: :asc)
           render json: submissions.map { |s| submission_body(s) }
         end
 
@@ -41,7 +42,9 @@ module Api
             id: submission.id, payment_intent_id: submission.payment_intent_id, reference: submission.reference,
             amount: submission.amount, currency: submission.currency, paid_at: submission.paid_at,
             review_status: submission.review_status, duplicate_of_submission_id: submission.duplicate_of_submission_id,
-            rejection_reason: submission.rejection_reason
+            rejection_reason: submission.rejection_reason, origin_bank_code: submission.origin_bank_code,
+            created_at: submission.created_at, order: order_context(submission.payment_intent.order),
+            duplicate_of_order_number: submission.duplicate_of_submission&.payment_intent&.order&.public_number
           }
         end
       end

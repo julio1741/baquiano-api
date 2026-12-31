@@ -50,12 +50,68 @@ RSpec.describe "Admin courier management", type: :request do
 
   it "force-assigns a courier to a delivery" do
     delivery = create(:delivery, status: "pending_assignment")
-    courier = create(:courier)
+    courier = create(:courier, status: "active", approval_status: "approved", cash_enabled: true)
 
     post "/api/v1/admin/deliveries/#{delivery.id}/assign", params: { courier_id: courier.id }, headers: admin_headers,
                                                             as: :json
 
     expect(response.parsed_body["status"]).to eq("assigned")
     expect(response.parsed_body["courier_id"]).to eq(courier.id)
+  end
+
+  describe "manual dispatch guards" do
+    let(:delivery) do
+      create(:delivery, status: "pending_assignment", order: create(:order, current_status: "courier_search"))
+    end
+
+    def assign(courier)
+      post "/api/v1/admin/deliveries/#{delivery.id}/assign", params: { courier_id: courier.id },
+                                                              headers: admin_headers, as: :json
+    end
+
+    def ready_courier(**attrs)
+      create(:courier, status: "active", approval_status: "approved", cash_enabled: true, **attrs)
+    end
+
+    it "hands the delivery to another courier until the first one accepts" do
+      first = ready_courier
+      second = ready_courier
+      assign(first)
+      assign(second)
+      expect(response.parsed_body["courier_id"]).to eq(second.id)
+
+      Deliveries::TransitionDelivery.call(delivery: delivery.reload, to_status: "accepted", actor_type: "courier",
+                                          actor_courier: second)
+      assign(first)
+      expect(response).to have_http_status(:conflict)
+      expect(delivery.reload.courier).to eq(second)
+    end
+
+    it "refuses a suspended courier" do
+      assign(ready_courier(status: "suspended"))
+
+      expect(response.parsed_body["error"]["code"]).to eq("courier_unavailable")
+      expect(delivery.reload.courier).to be_nil
+    end
+
+    it "refuses a courier who can't collect cash for a cash order" do
+      assign(ready_courier(cash_enabled: false))
+
+      expect(response.parsed_body["error"]["code"]).to eq("cash_not_enabled")
+    end
+  end
+
+  it "never exposes customer data to merchant staff" do
+    order = create(:order)
+    staff = create(:user)
+    role = create(:role, :organization_scoped, code: "merchant_owner")
+    create(:role_permission, role: role, permission: create(:permission, resource: "orders", action: "read"))
+    create(:role_assignment, user: staff, role: role, assigned_by_user: staff, organization_id: order.organization_id)
+    headers = auth_headers_for(staff, app_type: "merchant")
+
+    %w[orders deliveries mobile_payment_submissions refunds couriers].each do |resource|
+      get "/api/v1/admin/#{resource}", headers: headers
+      expect(response).to have_http_status(:forbidden), resource
+    end
   end
 end

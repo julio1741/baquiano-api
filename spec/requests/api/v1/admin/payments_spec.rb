@@ -19,6 +19,8 @@ RSpec.describe "Admin payments, refunds, reconciliation, settlements, cash", typ
 
       get "/api/v1/admin/mobile_payment_submissions", headers: admin_headers
       expect(response.parsed_body.map { |s| s["id"] }).to include(submission.id)
+      expect(response.parsed_body.first["order"]).to include("public_number" => order.public_number,
+                                                             "total_amount" => order.total_amount)
 
       post "/api/v1/admin/mobile_payment_submissions/#{submission.id}/approve", headers: admin_headers
       expect(response.parsed_body["review_status"]).to eq("confirmed")
@@ -34,6 +36,17 @@ RSpec.describe "Admin payments, refunds, reconciliation, settlements, cash", typ
            params: { rejection_reason: "monto incorrecto" }, headers: admin_headers, as: :json
 
       expect(response.parsed_body["review_status"]).to eq("rejected")
+    end
+
+    it "leaves the submission in the queue when rejecting without a reason fails" do
+      order = create(:order, current_status: "payment_pending", payment_status: "pending", payment_method: "mobile_payment")
+      pi = Payments::CreatePaymentIntent.call(order: order)
+      submission = Payments::SubmitMobilePayment.call(payment_intent: pi, reference: "REF-ADM-3", amount: pi.amount, paid_at: Time.current)
+
+      post "/api/v1/admin/mobile_payment_submissions/#{submission.id}/reject", headers: admin_headers
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(submission.reload.review_status).to eq("submitted")
     end
   end
 

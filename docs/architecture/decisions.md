@@ -579,3 +579,17 @@ unpublished products.
 `admin/deliveries/:id/assign` leaves a delivery in `assigned`, and nothing
 exposed the `assigned → accepted` transition, so manual dispatch was a dead
 end. `POST /api/v1/courier/deliveries/:id/accept` closes that gap.
+
+## Manual dispatch checks the courier, and can be redone until accepted
+
+`Deliveries::AssignCourier` replaces the bare transition behind
+`admin/deliveries/:id/assign`: it refuses couriers who aren't approved and
+active, or who can't collect cash on a cash order, and lets an operator
+reassign while the delivery is still `assigned` (before, re-assigning was a
+silent no-op that kept the first courier).
+
+## Per-IP OTP throttle may be too tight behind carrier NAT
+
+`otp-requests/ip` allows 10 codes per 15 minutes per IP. Mobile carriers put
+many customers behind one address, so a busy hour could lock out real people.
+Revisit with real traffic before opening the pilot.
