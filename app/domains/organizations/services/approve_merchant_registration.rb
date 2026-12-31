@@ -19,11 +19,11 @@ module Organizations
     end
 
     def call
-      unless @registration.submitted?
-        raise ConflictError.new("this request has already been reviewed", code: "already_reviewed")
-      end
+      @registration.with_lock do
+        unless @registration.submitted?
+          raise ConflictError.new("this request has already been reviewed", code: "already_reviewed")
+        end
 
-      ActiveRecord::Base.transaction do
         organization = create_organization!
         merchant = create_merchant!(organization)
         branch = create_branch!(organization, merchant)

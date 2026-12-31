@@ -607,3 +607,19 @@ Revisit with real traffic before opening the pilot.
 - Cash can only be collected once the delivery is `at_customer`.
 - Couriers see the customer's name, phone and address only from accepting
   until the delivery ends. PIN guesses are limited per delivery (10/15 min).
+
+## Cash handed in is recorded by whoever receives it
+
+`POST /api/v1/admin/cash_handovers` creates the handover already confirmed:
+the operator counts the cash in front of the courier, who then sees it on
+their own page. The courier-initiated, two-step flow still exists in the API
+but no web uses it.
+
+## Merchant registrations live only in this API
+
+`pideloya-web` used to keep them in a JSON file behind unauthenticated
+`/api/solicitudes` routes; those are gone. The public form posts to
+`merchant/registration_requests` with the applicant's own OTP session, and
+the admin console reviews them here. An approved branch has no menu, service
+area or real location yet, so it can't receive orders until the team loads
+them.

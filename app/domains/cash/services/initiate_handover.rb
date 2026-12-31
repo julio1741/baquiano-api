@@ -5,7 +5,7 @@ module Cash
     def initialize(courier:, received_by:, amount:, idempotency_key:, evidence_attachment_reference: nil, notes: nil)
       @courier = courier
       @received_by = received_by
-      @amount = amount
+      @amount = amount.to_i
       @idempotency_key = idempotency_key
       @evidence_attachment_reference = evidence_attachment_reference
       @notes = notes

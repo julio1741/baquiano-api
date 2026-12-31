@@ -10,7 +10,7 @@ module Api
           if params[:review_status].present?
             registrations = registrations.where(review_status: params[:review_status])
           end
-          render json: registrations.map { |registration| registration_body(registration) }
+          render json: registrations.includes(:user).order(:created_at).map { |registration| registration_body(registration) }
         end
 
         def show
@@ -60,8 +60,12 @@ module Api
             address_reference: registration.address_reference,
             zone: registration.zone,
             contact_name: registration.contact_name,
+            phone: Phone.e164(registration.user.phone_country_code, registration.user.phone_number),
             person_type: registration.person_type,
+            tax_id: registration.tax_id,
             payment_bank: registration.payment_bank,
+            payment_phone: registration.payment_phone,
+            payment_document: registration.payment_document,
             organization_id: registration.organization_id,
             merchant_id: registration.merchant_id,
             branch_id: registration.branch_id,

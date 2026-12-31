@@ -172,6 +172,42 @@ RSpec.describe "Admin payments, refunds, reconciliation, settlements, cash", typ
       expect(CashBalance.find_by(courier: courier).amount_held).to eq(0)
     end
 
+    describe "recording cash received in person" do
+      let(:courier) { create(:courier) }
+      let(:balance) { create(:cash_balance, courier: courier, amount_held: 1_000) }
+
+      def receive(amount, key: "receive-1", headers: admin_headers)
+        balance
+        post "/api/v1/admin/cash_handovers", params: { courier_id: courier.id, amount: amount, idempotency_key: key },
+                                             headers: headers, as: :json
+      end
+
+      it "lowers what the courier holds, once per key" do
+        2.times { receive(400) }
+
+        expect(response).to have_http_status(:created)
+        expect(response.parsed_body).to include("status" => "confirmed", "amount" => 400)
+        expect(balance.reload.amount_held).to eq(600)
+        expect(courier.cash_handovers.sole.received_by_user).to eq(admin)
+      end
+
+      it "refuses more than the courier holds, or nothing at all" do
+        [ 1_001, 0, nil ].each do |amount|
+          receive(amount)
+          expect(response).to have_http_status(:unprocessable_content), amount.inspect
+        end
+        expect(balance.reload.amount_held).to eq(1_000)
+        expect(courier.cash_handovers).to be_empty
+      end
+
+      it "can't be recorded by the courier" do
+        receive(400, headers: auth_headers_for(courier.user, app_type: "courier"))
+
+        expect(response).to have_http_status(:forbidden)
+        expect(balance.reload.amount_held).to eq(1_000)
+      end
+    end
+
     it "lets an admin block a courier from cash orders, but denies the courier doing it via their own token" do
       courier = create(:courier, cash_enabled: true, maximum_cash_exposure: 5_000)
       balance = create(:cash_balance, courier: courier)

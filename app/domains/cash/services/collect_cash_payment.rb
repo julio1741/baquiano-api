@@ -23,12 +23,15 @@ module Cash
       end
       raise ForbiddenError.new("this courier is blocked from cash orders", code: "cash_blocked") if balance.blocked_for_cash_orders
 
-      projected = balance.amount_held + @payment_intent.amount
-      if projected > balance.exposure_limit
-        raise ConflictError.new("this would exceed the courier's cash exposure limit", code: "cash_exposure_exceeded")
-      end
+      balance.with_lock do
+        # A second tap waited for the lock: the cash is already counted.
+        next if @payment_intent.reload.status_captured?
 
-      ActiveRecord::Base.transaction do
+        projected = balance.amount_held + @payment_intent.amount
+        if projected > balance.exposure_limit
+          raise ConflictError.new("this would exceed the courier's cash exposure limit", code: "cash_exposure_exceeded")
+        end
+
         balance.update!(amount_held: projected, calculated_at: Time.current)
         Payments::TransitionPaymentIntent.call(payment_intent: @payment_intent, to_status: "captured")
       end

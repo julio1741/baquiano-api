@@ -201,7 +201,7 @@ Rails.application.routes.draw do
             post :mark_paid
           end
         end
-        resources :cash_handovers, only: [ :index ] do
+        resources :cash_handovers, only: %i[index create] do
           post :confirm, on: :member
         end
         resources :cash_balances, only: %i[index update]

@@ -53,6 +53,28 @@ RSpec.describe "Admin merchant registration review", type: :request do
     expect(AuditEvent.where(action: "merchant_registration.rejected").count).to eq(1)
   end
 
+  it "needs a reason to reject" do
+    registration = create(:merchant_registration_request)
+
+    post "/api/v1/admin/merchant_registration_requests/#{registration.id}/reject", headers: admin_headers
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(registration.reload).to be_submitted
+  end
+
+  it "keeps the list, with its contact and payout details, from anyone but admins" do
+    create(:merchant_registration_request)
+
+    get "/api/v1/admin/merchant_registration_requests"
+    expect(response).to have_http_status(:unauthorized)
+
+    get "/api/v1/admin/merchant_registration_requests", headers: auth_headers_for(create(:user), app_type: "merchant")
+    expect(response).to have_http_status(:forbidden)
+
+    get "/api/v1/admin/merchant_registration_requests", headers: admin_headers
+    expect(response.parsed_body.sole).to include("payment_document" => "V-12345678", "phone" => start_with("+58"))
+  end
+
   it "denies a non-admin token" do
     registration = create(:merchant_registration_request)
     other_user_headers = auth_headers_for(create(:user), app_type: "merchant")

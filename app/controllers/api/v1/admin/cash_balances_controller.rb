@@ -6,7 +6,7 @@ module Api
 
         def index
           authorize CashBalance.new, :show?
-          render json: CashBalance.all.map { |balance| balance_body(balance) }
+          render json: CashBalance.includes(courier: :user).order(amount_held: :desc).map { |balance| balance_body(balance) }
         end
 
         def update
@@ -24,7 +24,8 @@ module Api
 
         def balance_body(balance)
           {
-            id: balance.id, courier_id: balance.courier_id, currency: balance.currency,
+            id: balance.id, courier_id: balance.courier_id,
+            courier_name: "#{balance.courier.user.first_name} #{balance.courier.user.last_name}", currency: balance.currency,
             amount_held: balance.amount_held, exposure_limit: balance.exposure_limit,
             blocked_for_cash_orders: balance.blocked_for_cash_orders
           }

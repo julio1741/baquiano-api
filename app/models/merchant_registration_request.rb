@@ -43,9 +43,13 @@ class MerchantRegistrationRequest < ApplicationRecord
   end
 
   def reject!(reason:, reviewed_by:)
-    raise ConflictError.new("this request has already been reviewed", code: "already_reviewed") unless submitted?
+    raise ValidationError.new("a rejection needs a reason", code: "reason_required") if reason.blank?
 
-    update!(review_status: "rejected", rejection_reason: reason, reviewed_by_user: reviewed_by,
-            reviewed_at: Time.current)
+    with_lock do
+      raise ConflictError.new("this request has already been reviewed", code: "already_reviewed") unless submitted?
+
+      update!(review_status: "rejected", rejection_reason: reason, reviewed_by_user: reviewed_by,
+              reviewed_at: Time.current)
+    end
   end
 end
