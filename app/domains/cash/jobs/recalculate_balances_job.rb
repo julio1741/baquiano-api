@@ -10,9 +10,12 @@ module Cash
 
     def perform
       CashBalance.find_each do |balance|
-        collected = collected_amount(balance)
-        handed_over = handed_over_amount(balance)
-        balance.update!(amount_held: [ collected - handed_over, 0 ].max, calculated_at: Time.current)
+        # Locked, or a payment collected meanwhile would be overwritten.
+        balance.with_lock do
+          collected = collected_amount(balance)
+          handed_over = handed_over_amount(balance)
+          balance.update!(amount_held: [ collected - handed_over, 0 ].max, calculated_at: Time.current)
+        end
       end
     end
 

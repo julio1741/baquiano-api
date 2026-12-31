@@ -142,14 +142,11 @@ authority over every order transition. Worth revisiting if that ever stops
 being true — e.g. by requiring an explicit allow-list of which transitions
 "system" may force, rather than blanket bypass.
 
-## No scheduler wired up for maintenance jobs yet
+## Maintenance jobs run from Sidekiq itself
 
-`Orders::AutoCancelUnacceptedOrdersJob` (like `Carts::ExpireStaleCartsJob`
-and `Identity::PurgeExpiredOtpChallengesJob` before it) is a plain
-`ApplicationJob` with no recurring trigger — nothing currently calls
-`.perform_later` on a schedule. Needs a periodic job scheduler (e.g.
-sidekiq-cron, or an external cron hitting a rake task) configured before
-any of these three jobs actually run outside of manual/test invocation.
+`config/schedule.yml` is loaded by sidekiq-cron when the Sidekiq process
+starts, so whatever runs `bundle exec sidekiq` also runs the schedule.
+Without that process, unanswered orders are never cancelled.
 
 ## Two bugs found by a live end-to-end walkthrough, invisible to the request spec suite
 
@@ -623,3 +620,16 @@ but no web uses it.
 the admin console reviews them here. An approved branch has no menu, service
 area or real location yet, so it can't receive orders until the team loads
 them.
+
+## An order that won't arrive refunds itself into the admin's queue
+
+`Payments::RefundUnfulfilledOrder` is called wherever a paid order ends
+without delivery: merchant rejection, acceptance timeout, customer
+cancellation, failed delivery, and a payment approved after the customer had
+already cancelled. The acceptance timeout counts from `merchant_pending`, not
+from `placed_at`, since verifying a Pago Móvil can take longer than the timeout.
+
+## The pilot is loaded from spreadsheets
+
+`Pilot::LoadFromCsv` (docs/piloto) instead of admin screens, for 3-5 shops.
+Coverage is a circle around the shop.

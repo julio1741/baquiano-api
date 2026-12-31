@@ -18,10 +18,18 @@ module Orders
     end
 
     def call
-      Orders::TransitionOrder.call(
-        order: @order, to_status: target_status, actor_type: "customer", actor_user: @customer_user,
-        reason_code: @reason_code, notes: @notes, idempotency_key: @idempotency_key
-      )
+      ActiveRecord::Base.transaction do
+        Orders::TransitionOrder.call(
+          order: @order, to_status: target_status, actor_type: "customer", actor_user: @customer_user,
+          reason_code: @reason_code, notes: @notes, idempotency_key: @idempotency_key
+        )
+        if @order.current_status_cancelled?
+          Payments::RefundUnfulfilledOrder.call(
+            order: @order, requested_by: @customer_user, reason_code: "customer_request"
+          )
+        end
+      end
+      @order
     end
 
     private

@@ -14,6 +14,33 @@ RSpec.describe Orders::AutoCancelUnacceptedOrdersJob, type: :job do
     expect(already_accepted.reload.current_status).to eq("merchant_accepted")
   end
 
+  describe "a paid Pago Móvil order" do
+    let(:order) do
+      create(:order, current_status: "payment_pending", payment_status: "pending", payment_method: "mobile_payment",
+                     placed_at: 40.minutes.ago)
+    end
+
+    before do
+      intent = Payments::CreatePaymentIntent.call(order: order)
+      submission = Payments::SubmitMobilePayment.call(payment_intent: intent, reference: "AUTO-1",
+                                                      amount: intent.amount, paid_at: Time.current)
+      Payments::ReviewMobilePayment.call(submission: submission, reviewed_by: create(:user), approve: true)
+    end
+
+    it "waits from when the merchant could see it, not from when it was placed" do
+      described_class.perform_now
+      expect(order.reload.current_status).to eq("merchant_pending")
+    end
+
+    it "queues one refund when it's cancelled" do
+      travel(described_class::TIMEOUT + 1.minute) { 2.times { described_class.perform_now } }
+
+      expect(order.reload.current_status).to eq("refund_pending")
+      expect(order.refunds.sole).to have_attributes(status: "requested", amount: order.total_amount,
+                                                    reason_code: "merchant_acceptance_timeout")
+    end
+  end
+
   it "records a domain event and status history entry for each auto-cancellation" do
     stale = create(:order, current_status: "merchant_pending", placed_at: 20.minutes.ago)
 

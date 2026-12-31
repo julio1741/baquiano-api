@@ -18,7 +18,8 @@ module Api
             id: catalog.id,
             name: catalog.name,
             published_at: catalog.published_at,
-            categories: catalog.categories.where(active: true).order(:position).map { |category| category_body(category) }
+            categories: catalog.categories.where(active: true).order(:position)
+              .map { |category| category_body(category) }.reject { |category| category[:products].empty? }
           }
         end
 
@@ -26,7 +27,7 @@ module Api
           {
             id: category.id,
             name: category.name,
-            products: category.products.where(active: true).map { |product| product_body(product) }
+            products: category.products.where(active: true).order(:created_at, :id).map { |product| product_body(product) }
           }
         end
 

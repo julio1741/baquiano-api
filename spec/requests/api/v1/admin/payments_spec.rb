@@ -38,6 +38,29 @@ RSpec.describe "Admin payments, refunds, reconciliation, settlements, cash", typ
       expect(response.parsed_body["review_status"]).to eq("rejected")
     end
 
+    it "queues a refund when the customer cancelled before the payment was confirmed" do
+      order = create(:order, current_status: "payment_pending", payment_status: "pending", payment_method: "mobile_payment")
+      pi = Payments::CreatePaymentIntent.call(order: order)
+      submission = Payments::SubmitMobilePayment.call(payment_intent: pi, reference: "REF-ADM-4", amount: pi.amount, paid_at: Time.current)
+      Orders::RequestCancellation.call(order: order, customer_user: order.customer.user, reason_code: "customer_request")
+      expect(order.reload.current_status).to eq("cancelled")
+
+      post "/api/v1/admin/mobile_payment_submissions/#{submission.id}/approve", headers: admin_headers
+
+      expect(response).to have_http_status(:ok)
+      expect(order.reload.current_status).to eq("refund_pending")
+      expect(order.refunds.sole.status).to eq("requested")
+    end
+
+    it "queues a refund when the customer cancels an order that was already paid" do
+      order = create(:order, current_status: "merchant_pending", payment_method: "mobile_payment")
+      create(:payment_intent, order: order, customer: order.customer, status: "captured", payment_method: "mobile_payment")
+      Orders::RequestCancellation.call(order: order, customer_user: order.customer.user)
+
+      expect(order.reload.current_status).to eq("refund_pending")
+      expect(order.refunds.sole.amount).to eq(order.payment_intent.amount)
+    end
+
     it "leaves the submission in the queue when rejecting without a reason fails" do
       order = create(:order, current_status: "payment_pending", payment_status: "pending", payment_method: "mobile_payment")
       pi = Payments::CreatePaymentIntent.call(order: order)

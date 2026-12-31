@@ -24,7 +24,19 @@ module Payments
     def approve!
       @submission.update!(review_status: "confirmed", reviewed_by_user: @reviewed_by, reviewed_at: Time.current)
       Payments::TransitionPaymentIntent.call(payment_intent: @submission.payment_intent, to_status: "captured")
+      refund_if_cancelled!
       @submission
+    end
+
+    # The customer cancelled while the payment was being checked, and the
+    # money did arrive.
+    def refund_if_cancelled!
+      order = @submission.payment_intent.order.reload
+      return unless order.current_status_cancelled?
+
+      Payments::RefundUnfulfilledOrder.call(
+        order: order, requested_by: order.customer.user, reason_code: "cancelled_before_confirmation"
+      )
     end
 
     def reject!

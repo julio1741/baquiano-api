@@ -4,9 +4,6 @@ module Carts
   # already handles this lazily on next access; this job catches carts that
   # are never revisited). Idempotent — re-running only touches rows still
   # "active" past their expiry.
-  #
-  # Not scheduled from application code (no cron gem in this MVP); wire it
-  # up with whatever the deploy target offers.
   class ExpireStaleCartsJob < ApplicationJob
     queue_as :maintenance
 

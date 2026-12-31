@@ -170,7 +170,7 @@ admin de solo lectura (listar todos los pedidos con filtros, ver detalle
 con historial de estados — sin acciones de reembolso/disputa, eso es
 Payments). Ver [`docs/architecture/decisions.md`](docs/architecture/decisions.md)
 para lo pendiente (estados de courier/pago fuera de alcance, `delivery_id`
-sin FK todavía, sin scheduler configurado para los jobs de mantenimiento).
+sin FK todavía).
 119 tests en total.
 
 **Incremento 5** (Logística): `Courier`/`Vehicle`/`CourierDocument`/

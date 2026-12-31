@@ -14,6 +14,8 @@ gem "puma", "~> 8.0"
 # Redis-backed cache, Sidekiq for async jobs (required by spec over Solid Queue/Cache)
 gem "redis", "~> 5.3"
 gem "sidekiq", "~> 8.1"
+# Recurring jobs (config/schedule.yml), run by the Sidekiq process itself
+gem "sidekiq-cron", "~> 2.4"
 
 gem "bootsnap", require: false
 

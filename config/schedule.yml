@@ -1,0 +1,38 @@
+# Loaded by sidekiq-cron when the Sidekiq process starts. Times are UTC
+# (Barinas is UTC-4), so the daily jobs run before dawn there.
+auto_cancel_unaccepted_orders:
+  cron: "* * * * *"
+  class: "Orders::AutoCancelUnacceptedOrdersJob"
+expire_payment_intents:
+  cron: "* * * * *"
+  class: "Payments::ExpirePaymentIntentsJob"
+expire_dispatch_offers:
+  cron: "* * * * *"
+  class: "Dispatch::ExpireOffersJob"
+process_outbox:
+  cron: "* * * * *"
+  class: "Events::ProcessOutboxJob"
+detect_duplicate_payments:
+  cron: "*/5 * * * *"
+  class: "Payments::DetectDuplicatePaymentsJob"
+retry_failed_webhooks:
+  cron: "*/5 * * * *"
+  class: "Webhooks::RetryFailedJob"
+expire_stale_carts:
+  cron: "15 * * * *"
+  class: "Carts::ExpireStaleCartsJob"
+recalculate_cash_balances:
+  cron: "0 8 * * *"
+  class: "Cash::RecalculateBalancesJob"
+purge_expired_quotes:
+  cron: "10 8 * * *"
+  class: "Pricing::PurgeExpiredQuotesJob"
+purge_expired_otp_challenges:
+  cron: "20 8 * * *"
+  class: "Identity::PurgeExpiredOtpChallengesJob"
+cleanup_sessions:
+  cron: "30 8 * * *"
+  class: "Identity::CleanupSessionsJob"
+purge_old_location_pings:
+  cron: "40 8 * * *"
+  class: "Deliveries::PurgeOldLocationPingsJob"

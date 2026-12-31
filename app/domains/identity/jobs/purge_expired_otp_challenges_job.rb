@@ -3,10 +3,6 @@ module Identity
   # consumed or expire. Nothing depends on keeping them past that, so old
   # ones (even the hashed code) are purged outright rather than archived.
   # Idempotent — a plain DELETE, safe to run repeatedly or concurrently.
-  #
-  # Not scheduled from application code (no cron gem in this MVP); wire it
-  # up with whatever the deploy target offers (Sidekiq-cron, systemd timer,
-  # platform scheduler, ...).
   class PurgeExpiredOtpChallengesJob < ApplicationJob
     queue_as :maintenance
 

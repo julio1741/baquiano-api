@@ -7,12 +7,14 @@ module Payments
 
     def perform
       PaymentIntent.where(status: "pending_customer_action").where(expires_at: ...Time.current).find_each do |pi|
-        Payments::TransitionPaymentIntent.call(payment_intent: pi, to_status: "expired")
+        ActiveRecord::Base.transaction do
+          Payments::TransitionPaymentIntent.call(payment_intent: pi, to_status: "expired")
 
-        order = pi.order
-        next unless order.current_status_payment_pending?
-
-        Orders::TransitionOrder.call(order: order, to_status: "cancelled", actor_type: "system")
+          order = pi.order
+          if order.current_status_payment_pending?
+            Orders::TransitionOrder.call(order: order, to_status: "cancelled", actor_type: "system")
+          end
+        end
       rescue ConflictError
         next
       end
